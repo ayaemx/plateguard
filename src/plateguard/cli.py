@@ -13,7 +13,7 @@ import cv2
 
 from .detector import PlateDetector
 from .pipeline import PlatePipeline, Timer, draw
-from .reader import PlateReader
+from .reader import make_reader
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv"}
@@ -25,6 +25,7 @@ def main(argv=None) -> None:
     ap.add_argument("--weights", default="weights/plate_detector.pt")
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--pattern", default=None, help="regex a plate must match, e.g. UK: [A-Z]{2}[0-9]{2}[A-Z]{3}")
+    ap.add_argument("--reader", default="fast", choices=["fast", "easyocr"], help="OCR engine for stage 2")
     ap.add_argument("--template", default=None, help="L/D layout to fix look-alike characters, e.g. UK: LLDDLLL")
     ap.add_argument("--gpu", action="store_true")
     ap.add_argument("--every", type=int, default=5, help="video: process every n-th frame")
@@ -33,7 +34,7 @@ def main(argv=None) -> None:
 
     pipe = PlatePipeline(
         PlateDetector(args.weights, conf=args.conf, device=0 if args.gpu else "cpu"),
-        PlateReader(pattern=args.pattern, template=args.template, gpu=args.gpu),
+        make_reader(args.reader, pattern=args.pattern, template=args.template, gpu=args.gpu),
     )
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

@@ -18,20 +18,46 @@ That makes it a good testbed for adversarial robustness: an attacker can make th
 | Phase | What | Status |
 | --- | --- | --- |
 | 0 | Clean rebuild: package, CLI, metrics, tests | ✅ done |
-| 1 | Train my own detector, report mAP on a held-out test split | ⏳ notebook ready |
-| 2 | Labelled OCR test set; exact-match accuracy and character error rate | ⏳ |
+| 1 | Train my own detector, report mAP on a held-out test split | ✅ done |
+| 2 | Labelled OCR test set; exact-match accuracy and character error rate | ✅ done |
 | 3 | Attacks: FGSM and BIM on both stages, accuracy vs. attack strength | planned |
 | 4 | Defence: adversarial training; clean vs. attacked accuracy | planned |
 | 5 | Report + charts | planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the detailed plan.
 
+## Results (clean images)
+
+**Detector**: YOLOv8n, trained from COCO weights on 21,173 images (seed 42, Kaggle T4).
+Early stopping ended training at epoch 42; the best weights are from epoch 27.
+Scored on the held-out **test split (1,019 images)**, never seen in training:
+
+| mAP@0.5 | mAP@0.5:0.95 | Precision | Recall |
+| --- | --- | --- | --- |
+| **0.983** | **0.694** | **0.994** | **0.965** |
+
+**Reader**: 250 plate crops cut from the test split with the ground-truth boxes, labelled
+by eye ([benchmarks/ocr_eval_labels.csv](benchmarks/ocr_eval_labels.csv)). 50 that could not be
+read reliably (blurred, cut off, non-Latin scripts, decorative) are left out, so n = 200.
+Most plates are Vietnamese, including two-line motorbike plates.
+
+| Reader | Exact plate | Character error rate |
+| --- | --- | --- |
+| EasyOCR (general text OCR, baseline) | 5.0% | 33.6% |
+| EasyOCR + better preprocessing (gray, CLAHE, 128 px) | 8.5% | 31.0% |
+| **fast-plate-ocr `cct-s-v2-global-model`** (plate-specific, default) | **95.5%** | **0.8%** |
+
+EasyOCR mostly confuses look-alike characters (5/6/G, 1/I, 8/B) and reads the plate's "-" and
+"." separators as characters. A model trained only on plates avoids both.
+Caveat: the public plate-OCR model may have seen images from the same public datasets during its
+own training, so its score here can be optimistic.
+
 ## Quick start
 
 ```bash
 pip install -e .
 plateguard samples/ --weights weights/plate_detector.pt --out runs/demo
-plateguard samples/ --weights weights/plate_detector.pt --template LLDDLLL   # UK plates
+plateguard samples/ --weights weights/plate_detector.pt --reader easyocr   # baseline reader
 plateguard video.mp4 --weights weights/plate_detector.pt --every 5
 pytest
 ```
@@ -48,7 +74,7 @@ Or run the scripts directly:
 python scripts/train_detector.py --data data/plates/data.yaml --epochs 50
 python scripts/eval_detector.py  --weights weights/plate_detector.pt --data data/plates/data.yaml --split test
 python scripts/export_crops.py   --split data/plates/test --n 250 --out data/ocr_eval   # then label them
-python scripts/eval_reader.py    --crops data/ocr_eval --template LLDDLLL
+python scripts/eval_reader.py    --crops data/ocr_eval --reader fast   # or --reader easyocr
 ```
 
 ## Layout
@@ -57,7 +83,7 @@ python scripts/eval_reader.py    --crops data/ocr_eval --template LLDDLLL
 src/plateguard/
   types.py      Box (IoU, clipping) and PlateResult
   detector.py   Stage 1: YOLOv8 wrapper (exposes the torch model for attacks)
-  reader.py     Stage 2: OCR with preprocessing, small-print filter, optional plate template
+  reader.py     Stage 2: plate OCR (fast-plate-ocr, default) or EasyOCR baseline; optional plate template
   pipeline.py   detector + reader for images and videos, drawing
   metrics.py    detection P/R/F1, OCR exact-match and CER
   cli.py        command line
@@ -67,6 +93,8 @@ tests/          unit tests
 ```
 
 ## Data
+
+Reading model: [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) (MIT licence), global plate model.
 
 Detection: [Roboflow Universe – License Plate Recognition v4](https://universe.roboflow.com/roboflow-universe-projects/license-plate-recognition-rxg4e)
 (about 24k images, CC BY 4.0). Reading: a hand-labelled set of crops from its test split. See [data/README.md](data/README.md).

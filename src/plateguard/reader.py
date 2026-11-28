@@ -1,8 +1,15 @@
 """Stage 2: read the characters on a plate crop.
 
+Two readers share one interface, ``read(crop) -> (text, confidence, candidates)``:
+
+* ``FastPlateReader`` (default): fast-plate-ocr, a model trained only on licence plates
+  from many countries. It reads two-line plates and ignores separators like "-" and ".".
+* ``PlateReader``: EasyOCR, a general text reader. Kept as the baseline: on the labelled
+  test crops it reads far fewer plates correctly (see README).
+
 The old GP code forced every result into one UK format (2 letters, 2 digits, 3 letters)
 and silently threw away anything else. Here the format check is optional and
-configurable, so the reader works for any country and nothing is hidden.
+configurable, so the readers work for any country and nothing is hidden.
 """
 
 from __future__ import annotations
@@ -124,3 +131,55 @@ class PlateReader:
             if accepted:
                 return accepted, score, candidates
         return None, None, candidates
+
+
+class FastPlateReader:
+    """Plate-specific OCR (fast-plate-ocr, ONNX). Same ``read`` interface as PlateReader.
+
+    Args:
+        model: a fast-plate-ocr hub model name.
+        pattern / template: optional checks, as in PlateReader.
+        gpu: use CUDA if available.
+    """
+
+    def __init__(
+        self,
+        model: str = "cct-s-v2-global-model",
+        pattern: str | None = None,
+        template: str | None = None,
+        gpu: bool = False,
+    ) -> None:
+        from fast_plate_ocr import LicensePlateRecognizer  # lazy import
+
+        self.model_name = model
+        self.model = LicensePlateRecognizer(model, device="cuda" if gpu else "cpu")
+        self.pattern = re.compile(pattern) if pattern else None
+        self.template = template.upper() if template else None
+
+    def read(self, crop_bgr: np.ndarray) -> tuple[str | None, float | None, list[tuple[str, float]]]:
+        if crop_bgr is None or crop_bgr.size == 0:
+            return None, None, []
+        pred = self.model.run(crop_bgr, return_confidence=True)[0]
+        text = normalise(pred.plate)
+        probs = getattr(pred, "char_probs", None)
+        score = float(np.mean(probs)) if probs is not None and len(probs) else None
+        candidates = [(text, score if score is not None else 0.0)] if text else []
+        if not text:
+            return None, None, candidates
+        if self.template:
+            fixed = apply_template(text, self.template)
+            if fixed is None:
+                return None, None, candidates
+            text = fixed
+        if self.pattern and not self.pattern.fullmatch(text):
+            return None, None, candidates
+        return text, score, candidates
+
+
+def make_reader(engine: str = "fast", **kwargs):
+    """Build a reader by name: "fast" (fast-plate-ocr, default) or "easyocr"."""
+    if engine == "fast":
+        return FastPlateReader(**kwargs)
+    if engine == "easyocr":
+        return PlateReader(**kwargs)
+    raise ValueError(f"unknown reader engine: {engine!r} (use 'fast' or 'easyocr')")
