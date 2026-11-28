@@ -29,6 +29,7 @@ def main(argv=None) -> None:
     ap.add_argument("--template", default=None, help="L/D layout to fix look-alike characters, e.g. UK: LLDDLLL")
     ap.add_argument("--gpu", action="store_true")
     ap.add_argument("--every", type=int, default=5, help="video: process every n-th frame")
+    ap.add_argument("--save-video", action="store_true", help="video: also write an annotated .mp4")
     ap.add_argument("--out", default="runs/predict")
     args = ap.parse_args(argv)
 
@@ -41,7 +42,9 @@ def main(argv=None) -> None:
     src = Path(args.source)
     records = []
 
-    if src.suffix.lower() in VIDEO_EXT:
+    if src.suffix.lower() in VIDEO_EXT and args.save_video:
+        records = save_annotated_video(pipe, src, out / f"{src.stem}_annotated.mp4", args.every)
+    elif src.suffix.lower() in VIDEO_EXT:
         for frame_idx, results in pipe.run_video(src, every_n=args.every):
             records += [{"frame": frame_idx, **r.to_dict()} for r in results]
             for r in results:
@@ -62,6 +65,37 @@ def main(argv=None) -> None:
 
     (out / "results.json").write_text(json.dumps(records, indent=2))
     print(f"\nsaved to {out}/")
+
+
+def save_annotated_video(pipe, src: Path, dst: Path, every: int, max_width: int = 1920) -> list[dict]:
+    """Write a copy of the video with boxes and readings drawn on every frame.
+
+    The pipeline runs on every n-th frame; frames in between show the latest result.
+    """
+    cap = cv2.VideoCapture(str(src))
+    if not cap.isOpened():
+        raise FileNotFoundError(f"cannot open video: {src}")
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25
+    w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    scale = min(1.0, max_width / w)
+    size = (int(w * scale) // 2 * 2, int(h * scale) // 2 * 2)
+    writer = cv2.VideoWriter(str(dst), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+    records, results, idx = [], [], 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        if idx % every == 0:
+            results = pipe.run(frame)
+            records += [{"frame": idx, **r.to_dict()} for r in results]
+            for r in results:
+                print(f"frame {idx:>6}  {r.text or '?':<12} det {r.box.score:.2f}")
+        writer.write(cv2.resize(draw(frame, results), size))
+        idx += 1
+    cap.release()
+    writer.release()
+    print(f"annotated video: {dst}")
+    return records
 
 
 if __name__ == "__main__":
