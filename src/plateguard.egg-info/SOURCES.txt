@@ -1,0 +1,16 @@
+README.md
+pyproject.toml
+src/plateguard/__init__.py
+src/plateguard/cli.py
+src/plateguard/detector.py
+src/plateguard/metrics.py
+src/plateguard/pipeline.py
+src/plateguard/reader.py
+src/plateguard/types.py
+src/plateguard.egg-info/PKG-INFO
+src/plateguard.egg-info/SOURCES.txt
+src/plateguard.egg-info/dependency_links.txt
+src/plateguard.egg-info/entry_points.txt
+src/plateguard.egg-info/requires.txt
+src/plateguard.egg-info/top_level.txt
+tests/test_core.py

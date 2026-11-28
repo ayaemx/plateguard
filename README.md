@@ -20,7 +20,7 @@ That makes it a good testbed for adversarial robustness: an attacker can make th
 | 0 | Clean rebuild: package, CLI, metrics, tests | ✅ done |
 | 1 | Train my own detector, report mAP on a held-out test split | ✅ done |
 | 2 | Labelled OCR test set; exact-match accuracy and character error rate | ✅ done |
-| 3 | Attacks: FGSM and BIM on both stages, accuracy vs. attack strength | planned |
+| 3 | Attacks: FGSM and BIM on both stages, accuracy vs. attack strength | 🔄 detector attacks built (notebook 02) |
 | 4 | Defence: adversarial training; clean vs. attacked accuracy | planned |
 | 5 | Report + charts | planned |
 
@@ -75,6 +75,8 @@ python scripts/train_detector.py --data data/plates/data.yaml --epochs 50
 python scripts/eval_detector.py  --weights weights/plate_detector.pt --data data/plates/data.yaml --split test
 python scripts/export_crops.py   --split data/plates/test --n 250 --out data/ocr_eval   # then label them
 python scripts/eval_reader.py    --crops data/ocr_eval --reader fast   # or --reader easyocr
+python scripts/attack_detector.py --weights weights/plate_detector.pt --split data/plates/test \
+       --data data/plates/data.yaml --attacks noise fgsm bim --eps 0 1 2 4 8 16
 ```
 
 ## Layout
@@ -86,6 +88,7 @@ src/plateguard/
   reader.py     Stage 2: plate OCR (fast-plate-ocr, default) or EasyOCR baseline; optional plate template
   pipeline.py   detector + reader for images and videos, drawing
   metrics.py    detection P/R/F1, OCR exact-match and CER
+  attacks.py    FGSM, BIM and random-noise control against the detector ("vanish" attack)
   cli.py        command line
 scripts/        train, evaluate, export crops for labelling
 notebooks/      Colab notebooks

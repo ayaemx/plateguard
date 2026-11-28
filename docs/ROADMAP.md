@@ -24,12 +24,13 @@ built myself, and extend it to the stage that paper leaves open: the detector.
 
 ## Phase 3 · Attacks (white-box, digital)
 Budgets ε ∈ {1, 2, 4, 8, 16}/255 on pixel values in [0, 1].
-- [ ] **Detector, "vanish" attack:** FGSM and BIM that push plate confidence down;
-      measure recall and mAP vs. ε
+- [x] **Detector, "vanish" attack:** FGSM and BIM that push plate confidence down
+      (`plateguard.attacks`, `scripts/attack_detector.py`, notebook 02)
+- [ ] Run on the full test split and record recall and mAP vs. ε
 - [ ] **Reader attack:** perturb the crop to change the read text; measure exact-match and CER vs. ε
       (gradient attack if the reader is a differentiable model, otherwise transfer from a surrogate)
-- [ ] Check the perturbation is invisible: show clean / attacked / difference images, report PSNR
-- [ ] Sanity check: random noise of the same size should barely hurt
+- [x] Check the perturbation is invisible: clean / attacked / difference images, PSNR per row
+- [x] Sanity check: random noise of the same size as a control
 
 ## Phase 4 · Defence
 - [ ] Adversarial training of the detector with FGSM examples (as the paper does for VGG16)
