@@ -20,7 +20,7 @@ That makes it a good testbed for adversarial robustness: an attacker can make th
 | 0 | Clean rebuild: package, CLI, metrics, tests | ✅ done |
 | 1 | Train my own detector, report mAP on a held-out test split | ✅ done |
 | 2 | Labelled OCR test set; exact-match accuracy and character error rate | ✅ done |
-| 3 | Attacks: FGSM and BIM on both stages, accuracy vs. attack strength | 🔄 detector attacks built (notebook 02) |
+| 3 | Attacks: FGSM and BIM on both stages, accuracy vs. attack strength | 🔄 detector done (results below); reader attack next |
 | 4 | Defence: adversarial training; clean vs. attacked accuracy | planned |
 | 5 | Report + charts | planned |
 
@@ -51,6 +51,33 @@ EasyOCR mostly confuses look-alike characters (5/6/G, 1/I, 8/B) and reads the pl
 "." separators as characters. A model trained only on plates avoids both.
 Caveat: the public plate-OCR model may have seen images from the same public datasets during its
 own training, so its score here can be optimistic.
+
+## Results (attacks on the detector)
+
+White-box, digital "vanish" attack: the perturbation pushes every plate score down, so the
+detector stops seeing plates. Budgets ε are in grey levels out of 255 (L∞), applied to the
+640×640 letterboxed input. BIM uses 10 steps. Random sign noise of the same size is the control.
+Same 1,019 test images as above ([full table](results/attacks_2026-11-29/attack_results.csv),
+notebook 02 on a Kaggle T4).
+
+| ε (/255) | Noise recall | FGSM recall | BIM recall | BIM mAP@0.5 | BIM PSNR (dB) |
+| --- | --- | --- | --- | --- | --- |
+| 0 (clean) | 0.965 | 0.965 | 0.965 | 0.983 | – |
+| 1 | 0.965 | 0.909 | 0.888 | 0.934 | 49.8 |
+| 2 | 0.965 | 0.880 | 0.588 | 0.691 | 44.9 |
+| 4 | 0.964 | 0.870 | 0.300 | 0.368 | 40.2 |
+| 8 | 0.962 | 0.840 | **0.127** | **0.130** | 34.4 |
+| 16 | 0.948 | 0.678 | **0.053** | **0.033** | 28.6 |
+
+![Recall and mAP@0.5 vs. ε](results/attacks_2026-11-29/attack_curves.png)
+
+- Random noise barely matters (recall 0.965 → 0.948 even at ε = 16), so the drop is caused by
+  the attack direction, not by noise in general.
+- One-step FGSM hurts slowly; iterative BIM is far stronger. At ε = 8 BIM hides 87% of plates
+  while the image stays at 34 dB PSNR, a change that is hard to see
+  ([examples](results/attacks_2026-11-29/bim_examples.jpg): clean / BIM ε = 8 / difference ×16).
+- This matches the paper's finding (BIM ≫ FGSM) but on the **detection** stage, which the paper
+  does not attack.
 
 ## Quick start
 

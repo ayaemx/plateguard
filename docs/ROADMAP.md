@@ -26,7 +26,8 @@ built myself, and extend it to the stage that paper leaves open: the detector.
 Budgets ε ∈ {1, 2, 4, 8, 16}/255 on pixel values in [0, 1].
 - [x] **Detector, "vanish" attack:** FGSM and BIM that push plate confidence down
       (`plateguard.attacks`, `scripts/attack_detector.py`, notebook 02)
-- [ ] Run on the full test split and record recall and mAP vs. ε
+- [x] Run on the full test split and record recall and mAP vs. ε
+      (1,019 images: BIM ε=8 → recall 0.965 → 0.127; FGSM 0.840; noise 0.962; see README)
 - [ ] **Reader attack:** perturb the crop to change the read text; measure exact-match and CER vs. ε
       (gradient attack if the reader is a differentiable model, otherwise transfer from a surrogate)
 - [x] Check the perturbation is invisible: clean / attacked / difference images, PSNR per row
