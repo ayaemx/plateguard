@@ -20,7 +20,7 @@ That makes it a good testbed for adversarial robustness: an attacker can make th
 | 0 | Clean rebuild: package, CLI, metrics, tests | ✅ done |
 | 1 | Train my own detector, report mAP on a held-out test split | ✅ done |
 | 2 | Labelled OCR test set; exact-match accuracy and character error rate | ✅ done |
-| 3 | Attacks: FGSM and BIM on both stages, accuracy vs. attack strength | 🔄 detector done (results below); reader attack next |
+| 3 | Attacks: FGSM and BIM on both stages, accuracy vs. attack strength | ✅ done (results below) |
 | 4 | Defence: adversarial training; clean vs. attacked accuracy | planned |
 | 5 | Report + charts | planned |
 
@@ -79,6 +79,34 @@ notebook 02 on a Kaggle T4).
 - This matches the paper's finding (BIM ≫ FGSM) but on the **detection** stage, which the paper
   does not attack.
 
+## Results (attacks on the reader)
+
+The reader (fast-plate-ocr) ships as ONNX, which has no gradients. `onnx2torch` rebuilds the
+same network in PyTorch (outputs match to ~1e-6), so this is a true **white-box** attack on the
+real reader. The attack is untargeted: it pushes every character slot away from the true text.
+It changes the reader's 128×64 input; attacked images are rounded back to 8-bit and read again
+by the **original ONNX model**. Same 200 hand-labelled crops as above
+([full table](results/reader_attacks_2026-12-01/reader_attack_results.csv), CPU, ~14 min).
+
+| ε (/255) | Noise exact | FGSM exact | BIM exact | BIM CER | BIM PSNR (dB) |
+| --- | --- | --- | --- | --- | --- |
+| 0 (clean) | 95.5% | 95.5% | 95.5% | 0.8% | – |
+| 1 | 95.5% | 86.0% | 77.5% | 5.2% | 48.7 |
+| 2 | 95.5% | 78.5% | 49.5% | 11.8% | 42.9 |
+| 4 | 95.5% | 69.0% | **23.5%** | 16.9% | 38.0 |
+| 8 | 95.5% | 52.0% | **1.5%** | 23.5% | 32.9 |
+| 16 | 95.0% | 28.5% | **0.0%** | 31.8% | 27.7 |
+
+![Exact-match and CER vs. ε](results/reader_attacks_2026-12-01/reader_attack_curves.png)
+
+- The reader is more fragile than the detector: BIM at ε = 2 already halves exact-match
+  accuracy, and at ε = 8 almost no plate is read correctly. Random noise of the same size
+  changes nothing.
+- The errors are small and plausible, which is worse for a real system than an empty
+  reading: one character dropped or changed (`51K28501` → `51K28507`), or the two lines of a
+  motorbike plate swapped (`50HB2282` → `502282HB`)
+  ([examples](results/reader_attacks_2026-12-01/reader_examples.jpg)).
+
 ## Quick start
 
 ```bash
@@ -104,6 +132,8 @@ python scripts/export_crops.py   --split data/plates/test --n 250 --out data/ocr
 python scripts/eval_reader.py    --crops data/ocr_eval --reader fast   # or --reader easyocr
 python scripts/attack_detector.py --weights weights/plate_detector.pt --split data/plates/test \
        --data data/plates/data.yaml --attacks noise fgsm bim --eps 0 1 2 4 8 16
+pip install -e ".[attacks]"   # onnx + onnx2torch, for the reader attack
+python scripts/attack_reader.py --crops data/ocr_eval --labels benchmarks/ocr_eval_labels.csv
 ```
 
 ## Layout
@@ -116,9 +146,11 @@ src/plateguard/
   pipeline.py   detector + reader for images and videos, drawing
   metrics.py    detection P/R/F1, OCR exact-match and CER
   attacks.py    FGSM, BIM and random-noise control against the detector ("vanish" attack)
+  reader_attacks.py  FGSM and BIM against the reader (ONNX model rebuilt in PyTorch)
   cli.py        command line
-scripts/        train, evaluate, export crops for labelling
-notebooks/      Colab notebooks
+scripts/        train, evaluate, export crops, attack the detector and the reader
+notebooks/      Colab and Kaggle notebooks
+results/        attack result tables, charts and example images
 tests/          unit tests
 ```
 

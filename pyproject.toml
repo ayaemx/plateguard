@@ -10,6 +10,9 @@ authors = [{ name = "Aya Emad" }]
 requires-python = ">=3.9"
 dependencies = ["ultralytics>=8.3", "easyocr>=1.7", "fast-plate-ocr[onnx]>=1.0", "opencv-python-headless>=4.8", "numpy>=1.24"]
 
+[project.optional-dependencies]
+attacks = ["onnx>=1.15", "onnx2torch>=1.5"]
+
 [project.scripts]
 plateguard = "plateguard.cli:main"
 

@@ -3,4 +3,6 @@ easyocr>=1.7
 fast-plate-ocr[onnx]>=1.0
 opencv-python-headless>=4.8
 numpy>=1.24
+onnx>=1.15        # reader attacks only
+onnx2torch>=1.5   # reader attacks only
 pytest>=8
